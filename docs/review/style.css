@@ -258,6 +258,111 @@ select {
   transition: width 0.2s ease;
 }
 
+.ai-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.7rem;
+  align-items: center;
+  margin-top: 0.75rem;
+  font-family: "Avenir Next", "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.ai-filter-row label {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.ai-filter-hint {
+  margin: 0.45rem 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  font-family: "Avenir Next", "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.ai-suggest {
+  margin: 0 0 1rem;
+  padding: 0.85rem 0.9rem 0.95rem;
+  border: 1px solid #e4c89a;
+  border-radius: 14px;
+  background: #fff8ee;
+}
+
+.ai-kicker {
+  margin: 0 0 0.45rem;
+  color: var(--warn);
+  font-size: 0.92rem;
+  font-weight: 700;
+  font-family: "Avenir Next", "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.ai-empty,
+.ai-note {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  font-family: "Avenir Next", "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.ai-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.55rem;
+}
+
+.ai-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: "Avenir Next", "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.ai-pill.is-priority {
+  background: #fff4ec;
+  color: var(--warn);
+}
+
+.ai-pill.is-look {
+  background: #fff6d8;
+  color: #8a5a00;
+}
+
+.ai-pill.is-low,
+.ai-pill.is-level {
+  background: #f3eadf;
+  color: #5c5348;
+}
+
+.ai-row {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  font-family: "Avenir Next", "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.ai-dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-family: "Avenir Next", "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.ai-quote {
+  margin: 0.35rem 0 0;
+  padding: 0.35rem 0.55rem;
+  border-left: 3px solid #e4c89a;
+  color: var(--ink);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
 .layout {
   max-width: 1100px;
   margin: 0 auto;

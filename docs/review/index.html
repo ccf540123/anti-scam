@@ -43,7 +43,28 @@
         <span id="progressHint">請先填檢視者姓名，完成後按「儲存」</span>
       </div>
       <div class="progress-track" aria-hidden="true"><span id="progressBar"></span></div>
+      <div class="ai-filter-row">
+        <label for="aiFilter">AI 預審篩選</label>
+        <select id="aiFilter">
+          <option value="all">全部文章</option>
+          <option value="priority_human_verify">優先人工確認</option>
+          <option value="needs_second_look">需要再看一次</option>
+          <option value="likely_irrelevant_or_discussion">可能無關或只是討論</option>
+          <option value="none">無 AI 建議</option>
+        </select>
+        <label for="aiSort">排序</label>
+        <select id="aiSort">
+          <option value="default">原本順序</option>
+          <option value="priority">依 AI 優先順序</option>
+        </select>
+      </div>
+      <p id="aiFilterHint" class="ai-filter-hint">篩選與排序只改瀏覽順序，不會改審查進度，也不會自動填答案。</p>
     </section>
+
+    <div id="filterEmpty" class="empty-state" hidden>
+      <h2>這個 AI 篩選沒有文章</h2>
+      <p>請改回「全部文章」。篩選不會改變上面的完成進度。</p>
+    </div>
 
     <div id="emptyState" class="empty-state" hidden>
       <h2>還沒有 Temp 候選文章</h2>
@@ -111,6 +132,10 @@
       </article>
 
       <aside class="panel annotate-panel">
+        <section id="aiSuggest" class="ai-suggest" aria-live="polite">
+          <p class="ai-kicker">AI 預審建議（非人工審查）</p>
+          <p class="ai-empty">無 AI 建議</p>
+        </section>
         <div id="pttAnnotate">
           <h3>Temp 人工檢查</h3>
           <p class="annotate-help">
@@ -195,6 +220,7 @@
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <script src="config.js"></script>
   <script src="crowd.js"></script>
+  <script src="ai_prescreen.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

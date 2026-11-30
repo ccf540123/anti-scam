@@ -20,10 +20,14 @@
   const lockedNotice = document.getElementById("lockedNotice");
   const donePill = document.getElementById("donePill");
   const doneByLine = document.getElementById("doneByLine");
+  const aiFilterSelect = document.getElementById("aiFilter");
+  const aiSortSelect = document.getElementById("aiSort");
 
   let items = [];
   let index = 0;
   let dirty = false;
+  let aiFilter = "all";
+  let aiSort = "default";
   let refreshTimer = null;
   let supabase = null;
   const DATASETS = {
@@ -204,6 +208,76 @@
     document.getElementById("progressBar").style.width = pct + "%";
   }
 
+  function suggestionFor(item) {
+    if (!item || !window.AiPrescreen || !window.AiPrescreen.get) return null;
+    return window.AiPrescreen.get(item.review_id);
+  }
+
+  // 篩選只決定現在看哪幾篇。完成進度仍用上面的 items，不看這份清單。
+  function visibleIndexes() {
+    const idxs = [];
+    items.forEach(function (item, itemIndex) {
+      const suggestion = suggestionFor(item);
+      const bucket = suggestion ? suggestion.triage_bucket : "";
+      if (aiFilter === "all") {
+        idxs.push(itemIndex);
+      } else if (aiFilter === "none") {
+        if (!bucket) idxs.push(itemIndex);
+      } else if (bucket === aiFilter) {
+        idxs.push(itemIndex);
+      }
+    });
+    if (aiSort === "priority") {
+      const rank = {
+        priority_human_verify: 0,
+        needs_second_look: 1,
+        likely_irrelevant_or_discussion: 2,
+      };
+      idxs.sort(function (left, right) {
+        const leftSuggestion = suggestionFor(items[left]);
+        const rightSuggestion = suggestionFor(items[right]);
+        const leftRank =
+          leftSuggestion && rank[leftSuggestion.triage_bucket] !== undefined
+            ? rank[leftSuggestion.triage_bucket]
+            : 9;
+        const rightRank =
+          rightSuggestion && rank[rightSuggestion.triage_bucket] !== undefined
+            ? rank[rightSuggestion.triage_bucket]
+            : 9;
+        if (leftRank !== rightRank) return leftRank - rightRank;
+        return left - right;
+      });
+    }
+    return idxs;
+  }
+
+  function updateFilterHint() {
+    const hint = document.getElementById("aiFilterHint");
+    if (!hint) return;
+    const visible = visibleIndexes();
+    let priorityHere = 0;
+    items.forEach(function (item) {
+      const suggestion = suggestionFor(item);
+      if (suggestion && suggestion.triage_bucket === "priority_human_verify") {
+        priorityHere += 1;
+      }
+    });
+    const info = window.AiPrescreen && window.AiPrescreen.meta ? window.AiPrescreen.meta() : null;
+    const counts = info && info.triage_counts ? info.triage_counts : null;
+    const priorityAll = counts ? counts.priority_human_verify : null;
+    let text =
+      "篩選顯示 " +
+      visible.length +
+      " 篇。這個分類有 " +
+      priorityHere +
+      " 篇優先人工確認。";
+    if (priorityAll !== null && priorityAll !== undefined) {
+      text += "全部預審裡優先人工確認共 " + priorityAll + " 篇。";
+    }
+    text += "篩選與排序不會改上面的進度。";
+    hint.textContent = text;
+  }
+
   function setFormDisabled(disabled) {
     document.querySelectorAll(".choice-grid button").forEach(function (btn) {
       btn.disabled = disabled;
@@ -287,6 +361,8 @@
   function renderEmpty() {
     emptyState.hidden = false;
     reviewMain.hidden = true;
+    const filterEmpty = document.getElementById("filterEmpty");
+    if (filterEmpty) filterEmpty.hidden = true;
     updateProgress();
   }
 
@@ -307,10 +383,22 @@
   }
 
   function render() {
+    updateFilterHint();
     if (!items.length) {
       renderEmpty();
       return;
     }
+    const visible = visibleIndexes();
+    const filterEmpty = document.getElementById("filterEmpty");
+    if (!visible.length) {
+      emptyState.hidden = true;
+      reviewMain.hidden = true;
+      if (filterEmpty) filterEmpty.hidden = false;
+      updateProgress();
+      return;
+    }
+    if (filterEmpty) filterEmpty.hidden = true;
+    if (visible.indexOf(index) === -1) index = visible[0];
     emptyState.hidden = true;
     reviewMain.hidden = false;
 
@@ -358,15 +446,22 @@
     dirty = false;
     saveStatus.textContent = "";
     renderDoneBanner(item);
+    if (window.AiPrescreen && window.AiPrescreen.show) {
+      window.AiPrescreen.show(item.review_id);
+    }
     updateProgress();
   }
 
   function findNextUnfilled(fromIndex) {
-    for (let i = fromIndex + 1; i < items.length; i += 1) {
-      if (!isFilled(items[i])) return i;
+    const visible = visibleIndexes();
+    if (!visible.length) return -1;
+    let startPos = visible.indexOf(fromIndex);
+    if (startPos < 0) startPos = -1;
+    for (let pos = startPos + 1; pos < visible.length; pos += 1) {
+      if (!isFilled(items[visible[pos]])) return visible[pos];
     }
-    for (let j = 0; j <= fromIndex; j += 1) {
-      if (!isFilled(items[j])) return j;
+    for (let pos = 0; pos <= startPos; pos += 1) {
+      if (!isFilled(items[visible[pos]])) return visible[pos];
     }
     return -1;
   }
@@ -492,6 +587,13 @@
 
   async function reloadItems(options) {
     const opts = options || {};
+    if (window.AiPrescreen && window.AiPrescreen.ready) {
+      try {
+        await window.AiPrescreen.ready();
+      } catch (err) {
+        // 沒讀到 AI 預審檔時，文章仍可人工審查。
+      }
+    }
     const currentId = currentItem() ? currentItem().review_id : null;
     const [rows, answers] = await Promise.all([loadItemsCsv(), fetchAnswersMap()]);
     items = mergeItems(rows, answers);
@@ -649,6 +751,8 @@
   async function switchDataset(nextId) {
     const crowdPanel = document.getElementById("crowdPanel");
     if (nextId === "crowd") {
+      const filterEmpty = document.getElementById("filterEmpty");
+      if (filterEmpty) filterEmpty.hidden = true;
       if (dirty) {
         const ok = window.confirm("有未儲存變更，切換分類會捨棄本機編輯。繼續？");
         if (!ok) return;
@@ -784,9 +888,40 @@
   });
 
   prevBtn.addEventListener("click", function () {
-    index = Math.max(0, index - 1);
+    const visible = visibleIndexes();
+    const pos = visible.indexOf(index);
+    if (pos > 0) index = visible[pos - 1];
+    else if (pos < 0 && visible.length) index = visible[0];
     render();
   });
+
+  function changeAiView(select, apply) {
+    if (dirty) {
+      const ok = window.confirm("有未儲存變更，變更篩選或排序會捨棄本機編輯。繼續？");
+      if (!ok) {
+        select.value = select === aiFilterSelect ? aiFilter : aiSort;
+        return;
+      }
+      dirty = false;
+    }
+    apply();
+    render();
+  }
+
+  if (aiFilterSelect) {
+    aiFilterSelect.addEventListener("change", function () {
+      changeAiView(aiFilterSelect, function () {
+        aiFilter = aiFilterSelect.value || "all";
+      });
+    });
+  }
+  if (aiSortSelect) {
+    aiSortSelect.addEventListener("change", function () {
+      changeAiView(aiSortSelect, function () {
+        aiSort = aiSortSelect.value || "default";
+      });
+    });
+  }
 
   nextBtn.addEventListener("click", async function () {
     const ok = await saveCurrent();
