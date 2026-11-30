@@ -165,7 +165,7 @@ https://ccf540123.github.io/anti-scam/
 python scripts/export_public_dataset.py
 ```
 
-審查頁用 Supabase Auth。登入畫面只輸入共同密碼；共用帳號的 email 寫在 `docs/review/config.js` 的 `TEAM_LOGIN_EMAIL`，密碼不要寫進 repo。步驟見 `docs/review/SETUP.md`。
+審查頁用 Supabase Auth。登入畫面只輸入密碼；可以登入的 email 寫在 `docs/review/config.js` 的 `TEAM_LOGIN_EMAILS`，頁面會逐一試這些帳號。密碼不要寫進 repo。步驟見 `docs/review/SETUP.md`。
 
 ## 研究小組 Review（Flask 密碼保護，舊路徑）
 
