@@ -95,6 +95,12 @@
     appView.hidden = false;
   }
 
+  function isWrongPassword(error) {
+    const detail = String((error && error.message) || "").toLowerCase();
+    const code = String((error && error.code) || "").toLowerCase();
+    return detail.indexOf("invalid login credentials") !== -1 || code === "invalid_credentials";
+  }
+
   async function requireTeamMember(client) {
     const userResult = await client.auth.getUser();
     if (userResult.error || !userResult.data.user) {
@@ -108,7 +114,7 @@
     if (memberResult.error) throw new Error(memberResult.error.message || "無法確認組員身份");
     if (!memberResult.data) {
       await client.auth.signOut();
-      throw new Error("這個共用帳號還沒有加入研究小組名單。請管理員到 Supabase 把帳號寫進 team_members。");
+      throw new Error("這個帳號還沒有加入研究小組名單。請管理員到 Supabase 把帳號寫進 team_members。");
     }
     currentMember = memberResult.data;
     return currentMember;
@@ -691,21 +697,32 @@
       if (!configReady()) {
         throw new Error("請先設定 docs/review/config.js 的 Supabase 公開網址與 anon key");
       }
-      const email = String(cfg.TEAM_LOGIN_EMAIL || "").trim();
+      const emails = cfg.TEAM_LOGIN_EMAILS || [];
       const password = passwordInput.value;
-      if (!email || email.indexOf("@") === -1) {
-        throw new Error("請先在 docs/review/config.js 填入研究小組共用帳號的 email（TEAM_LOGIN_EMAIL）");
+      if (!emails.length) {
+        throw new Error("請先在 docs/review/config.js 填入研究小組的 email 名單（TEAM_LOGIN_EMAILS）");
       }
       if (!password) throw new Error("請輸入密碼");
       const client = getClient();
-      const signed = await client.auth.signInWithPassword({ email: email, password: password });
-      if (signed.error) {
-        const detail = String(signed.error.message || "").toLowerCase();
-        const code = String(signed.error.code || "").toLowerCase();
-        if (detail.indexOf("invalid login credentials") !== -1 || code === "invalid_credentials") {
-          throw new Error("密碼不正確");
+      let signedIn = false;
+      let sawWrongPassword = false;
+      for (let i = 0; i < emails.length; i++) {
+        const email = String(emails[i] || "").trim();
+        if (!email || email.indexOf("@") === -1) continue;
+        const signed = await client.auth.signInWithPassword({ email: email, password: password });
+        if (!signed.error) {
+          signedIn = true;
+          break;
+        }
+        if (isWrongPassword(signed.error)) {
+          sawWrongPassword = true;
+          continue;
         }
         throw new Error("登入失敗，請稍後再試");
+      }
+      if (!signedIn) {
+        if (sawWrongPassword) throw new Error("密碼不正確");
+        throw new Error("請先在 docs/review/config.js 填入研究小組的 email 名單（TEAM_LOGIN_EMAILS）");
       }
       await requireTeamMember(client);
       passwordInput.value = "";

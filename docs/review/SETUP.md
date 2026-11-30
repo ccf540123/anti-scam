@@ -2,7 +2,7 @@
 
 公開網站在 `docs/index.html`。審查頁在 `docs/review/index.html`，只給研究小組。
 
-登入畫面只問密碼。全組共用一個 Supabase Auth 帳號。帳號的 email 寫在 `docs/review/config.js` 的 `TEAM_LOGIN_EMAIL`（目前是 `review-team@example.com`）。這個 email 可以公開。密碼只放在 Supabase，不要寫進 GitHub、設定檔或前端程式。
+登入畫面只問密碼。可以登入的 email 寫在 `docs/review/config.js` 的 `TEAM_LOGIN_EMAILS`。頁面會用你輸入的密碼，從名單第一個 email 開始試，密碼對上誰就用那個帳號進去。這些 email 可以公開。密碼只放在 Supabase，不要寫進 GitHub、設定檔或前端程式。
 
 沒有登入的人仍然讀不到、也改不了審查資料。資料庫用 `team_members` 和 RLS 把權限鎖在已登入、而且在名單裡的帳號。
 
@@ -14,34 +14,42 @@
 
 這段 SQL 可以重複執行。它不會刪除既有的 `ptt_review_answers` 列。
 
-## 2. 建立全組共用的一個帳號
+## 2. 一次把組員加進名單
 
-這一步只要做一次。做完之後，組員打開審查頁，只輸入密碼就能進去。大家用同一組密碼，審查紀錄不會顯示是誰登入的。儲存時仍可在「檢視者」自己填名字。
+登入頁不問 email。每個人用自己 Supabase 帳號的密碼。密碼對上名單裡的哪一個 email，就用那個帳號進去。兩個人不要設成同一組密碼，不然會進到名單上的第一個帳號。
+
+目前名單：
+
+- `cdw930928@gmail.com`：Authentication 裡已經有這個帳號，也已經寫進 `team_members`。
+- `g2518888@gmail.com`：Authentication 裡還沒有這個帳號，所以還沒寫進名單。
+
+請建立還沒有的帳號：
 
 1. 打開這個專案的 Supabase 後台。
 2. 左邊點 **Authentication**，再點 **Users**。
 3. 點 **Add user**，選建立新使用者。
-4. Email 填 `review-team@example.com`。要和 `docs/review/config.js` 裡的 `TEAM_LOGIN_EMAIL` 完全一樣。
-5. 設一組只有研究小組知道的密碼，再把這組密碼口頭或用安全的方式告訴組員。不要把密碼寫進 GitHub。
+4. Email 填 `g2518888@gmail.com`。
+5. 為這個人設一組密碼，用安全的方式告訴本人。不要把密碼寫進 GitHub。
 6. 勾選 **Auto Confirm User**（自動確認）。這樣不用收驗證信就能登入。
 7. 按下建立。
-8. 左邊點 **SQL Editor**，貼上下面這段，按 **Run**：
+8. 左邊點 **SQL Editor**，貼上下面這段，按 **Run**。這段會一次把兩個已經存在的帳號加進名單。已經在名單裡的人不會被刪掉，也不會刪除審查答案。
 
 ```sql
 insert into public.team_members (user_id, email)
 select id, email
 from auth.users
-where lower(email) = lower('review-team@example.com')
+where lower(email) in (
+  lower('cdw930928@gmail.com'),
+  lower('g2518888@gmail.com')
+)
 on conflict (user_id) do update set email = excluded.email;
 ```
 
-這段只會把剛建立的共用帳號加進名單，不會刪除既有的審查答案。
+9. 打開審查頁，只輸入自己的密碼。密碼錯會停在登入畫面。密碼對，而且該帳號有做第 8 步，才會進審查。
 
-9. 打開審查頁，只輸入第 5 步的密碼。密碼錯會停在登入畫面。密碼對，而且第 8 步有做，才會進審查。
+之後要再加人，把 email 加進 `docs/review/config.js` 的 `TEAM_LOGIN_EMAILS`，在 Authentication 建立同一個 email，再把上面 SQL 的名單補上那個 email 後執行一次。
 
-如果後台不接受 `review-team@example.com`，改用另一個 email。然後把 `docs/review/config.js` 的 `TEAM_LOGIN_EMAIL` 改成同一個地址，SQL 裡的 email 也改成同一個地址。三處要一致。
-
-密碼正確但還沒做第 8 步時，頁面會把人送回登入畫面，因為不在 `team_members` 裡就不能讀寫審查資料。舊的個人帳號可以留著，審查頁不會再請人輸入那些 email。
+密碼正確但還沒進 `team_members` 時，頁面會把人送回登入畫面。
 
 ## 3. 部署投稿 Edge Function
 
