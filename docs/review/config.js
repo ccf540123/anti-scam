@@ -18,6 +18,7 @@ window.REVIEW_CONFIG = {
     "g2518888@gmail.com",
   ],
   ITEMS_CSV_URL: "items.csv",
+  AI_PRESCREEN_URL: "ai_prescreen.json",
   DATASET_ID: "ptt_candidate",
   STAGE2_ITEMS_CSV_URL: "stage2_items.csv",
   STAGE2_DATASET_ID: "ptt_stage2_keyword",
